@@ -89,6 +89,10 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib")
     detektPlugins("dev.detekt:detekt-rules-ktlint-wrapper:${libs.versions.detekt.get()}")
 
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+
     val composeBom = platform(libs.androidx.compose.bom)
 
     implementation(composeBom)

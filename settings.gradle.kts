@@ -10,6 +10,9 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    plugins {
+        kotlin("jvm") version "2.3.20"
+    }
 }
 
 // Keep the hook in the repository and activate it for every clone during Gradle Sync.
@@ -51,3 +54,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "FinanceApp"
 include(":app")
+include(":coroutine-practice")
+
