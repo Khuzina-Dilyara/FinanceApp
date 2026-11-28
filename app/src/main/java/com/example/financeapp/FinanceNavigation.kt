@@ -1,4 +1,3 @@
-
 package com.example.financeapp
 
 import androidx.compose.foundation.layout.Arrangement
@@ -30,25 +29,31 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.financeapp.coroutines.AsyncTransactionsScreen
+import com.example.financeapp.coroutines.AsyncTransactionsViewModel
 
 private const val TRANSACTIONS_ROUTE = "transactions"
+private const val ASYNC_TRANSACTIONS_ROUTE = "async-transactions"
 private const val SETTINGS_ROUTE = "settings"
 
 @Composable
 @Suppress("FunctionNaming")
 internal fun FinanceNavigation() {
     val navController = rememberNavController()
-
     val transactionViewModel: TransactionViewModel = viewModel()
+    var showBalance by rememberSaveable { mutableStateOf(true) }
 
-    var showBalance by rememberSaveable {
-        mutableStateOf(true)
-    }
-
-    NavHost(
-        navController = navController,
-        startDestination = TRANSACTIONS_ROUTE,
-    ) {
+    NavHost(navController = navController, startDestination = ASYNC_TRANSACTIONS_ROUTE) {
+        composable(ASYNC_TRANSACTIONS_ROUTE) {
+            val viewModel: AsyncTransactionsViewModel = viewModel()
+            AsyncTransactionsScreen(
+                viewModel = viewModel,
+                onOpenLegacy = {
+                    viewModel.cancelLoad()
+                    navController.navigate(TRANSACTIONS_ROUTE) { launchSingleTop = true }
+                },
+            )
+        }
         composable(TRANSACTIONS_ROUTE) {
             TransactionScreen(
                 viewModel = transactionViewModel,
@@ -60,16 +65,11 @@ internal fun FinanceNavigation() {
                 },
             )
         }
-
         composable(SETTINGS_ROUTE) {
             SettingsScreen(
                 showBalance = showBalance,
-                onShowBalanceChange = {
-                    showBalance = it
-                },
-                onBack = {
-                    navController.navigateUp()
-                },
+                onShowBalanceChange = { showBalance = it },
+                onBack = { navController.navigateUp() },
             )
         }
     }
@@ -78,43 +78,24 @@ internal fun FinanceNavigation() {
 @Composable
 @Suppress("FunctionNaming")
 private fun SettingsScreen(showBalance: Boolean, onShowBalanceChange: (Boolean) -> Unit, onBack: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
-            )
-
+            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleable(
-                        value = showBalance,
-                        role = Role.Switch,
-                        onValueChange = onShowBalanceChange,
-                    ),
+                    .toggleable(value = showBalance, role = Role.Switch, onValueChange = onShowBalanceChange),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.settings_show_balance),
-                    modifier = Modifier.weight(1f),
-                )
-
-                Switch(
-                    checked = showBalance,
-                    onCheckedChange = null,
-                )
+                Text(stringResource(R.string.settings_show_balance), modifier = Modifier.weight(1f))
+                Switch(checked = showBalance, onCheckedChange = null)
             }
-
             TextButton(onClick = onBack) {
                 Text(stringResource(R.string.settings_back))
             }
