@@ -77,11 +77,7 @@ internal fun FinanceNavigation() {
 
 @Composable
 @Suppress("FunctionNaming")
-private fun SettingsScreen(
-    showBalance: Boolean,
-    onShowBalanceChange: (Boolean) -> Unit,
-    onBack: () -> Unit,
-) {
+private fun SettingsScreen(showBalance: Boolean, onShowBalanceChange: (Boolean) -> Unit, onBack: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
