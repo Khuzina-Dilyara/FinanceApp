@@ -6,6 +6,7 @@ plugins {
 }
 
 detekt {
+    autoCorrect = true
     buildUponDefaultConfig = true
     config.setFrom(rootProject.files("config/detekt/detekt.yml"))
     parallel = true
