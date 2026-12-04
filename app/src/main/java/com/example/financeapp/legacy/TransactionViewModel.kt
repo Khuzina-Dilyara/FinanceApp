@@ -1,14 +1,19 @@
-package com.example.financeapp
+package com.example.financeapp.legacy
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.example.financeapp.MainUiEvent
+import com.example.financeapp.MainUiState
+import com.example.financeapp.Transaction
+import com.example.financeapp.TransactionError
+import com.example.financeapp.TransactionType
 
-internal class TransactionViewModel(application: Application) :
-    AndroidViewModel(application) {
+internal class TransactionViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = TransactionRepository(application)
+
     var uiState by mutableStateOf(MainUiState())
         private set
 
@@ -31,6 +36,7 @@ internal class TransactionViewModel(application: Application) :
 
     fun onEvent(event: MainUiEvent) {
         if (!uiState.isDatabaseReady || uiState.isSaving) return
+
         if (event is MainUiEvent.AddTransaction) {
             val nextState = reduce(uiState, event)
             if (nextState.error != null) {
@@ -53,26 +59,18 @@ internal class TransactionViewModel(application: Application) :
         }
     }
 
-    fun addTransaction() {
-        val description = uiState.description.trim()
-        val amount = uiState.amount.toIntOrNull()
-        val event = when {
-            uiState.amount.isEmpty() || description.isEmpty() -> MainUiEvent.InvalidTransaction
-
-            amount == null -> MainUiEvent.AmountTooLarge
-
-            amount <= 0 -> MainUiEvent.InvalidTransaction
-
-            else -> MainUiEvent.AddTransaction(
-                Transaction(amount = amount, type = uiState.type, description = description),
-            )
-        }
-        onEvent(event)
+    override fun onCleared() {
+        repository.close()
+        super.onCleared()
     }
 
     private fun reduce(state: MainUiState, event: MainUiEvent): MainUiState = when (event) {
         is MainUiEvent.AmountChanged -> {
-            if (event.value.all(Char::isDigit)) state.copy(amount = event.value, error = null) else state
+            if (event.value.all(Char::isDigit)) {
+                state.copy(amount = event.value, error = null)
+            } else {
+                state
+            }
         }
 
         is MainUiEvent.DescriptionChanged -> state.copy(description = event.value, error = null)
@@ -84,32 +82,54 @@ internal class TransactionViewModel(application: Application) :
         MainUiEvent.AmountTooLarge -> state.copy(error = TransactionError.AMOUNT_TOO_LARGE)
 
         is MainUiEvent.AddTransaction -> {
-            val transaction = event.transaction
-            require(transaction.amount > 0) { "Transaction amount must be positive" }
-            require(transaction.description.isNotBlank()) { "Transaction description must not be blank" }
-
-            val balanceChange = when (transaction.type) {
-                TransactionType.INCOME -> transaction.amount
-                TransactionType.EXPENSE -> -transaction.amount
-            }
-            val newBalance = state.balance.toLong() + balanceChange
-            if (newBalance !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
+            val tx = event.transaction
+            require(tx.amount > 0)
+            require(tx.description.isNotBlank())
+            val change = if (tx.type == TransactionType.INCOME) tx.amount else -tx.amount
+            val next = state.balance.toLong() + change
+            if (next !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
                 state.copy(error = TransactionError.AMOUNT_TOO_LARGE)
             } else {
                 state.copy(
                     amount = "",
                     description = "",
-                    balance = newBalance.toInt(),
+                    balance = next.toInt(),
                     transactionCount = state.transactionCount + 1,
-                    transactions = state.transactions + transaction,
+                    transactions = state.transactions + tx,
                     error = null,
                 )
             }
         }
     }
 
-    override fun onCleared() {
-        repository.close()
-        super.onCleared()
+    fun addTransaction() {
+        val description = uiState.description.trim()
+        val amount = uiState.amount.toIntOrNull()
+
+        when {
+            uiState.amount.isEmpty() || description.isEmpty() -> {
+                onEvent(MainUiEvent.InvalidTransaction)
+            }
+
+            amount == null -> {
+                onEvent(MainUiEvent.AmountTooLarge)
+            }
+
+            amount <= 0 -> {
+                onEvent(MainUiEvent.InvalidTransaction)
+            }
+
+            else -> {
+                onEvent(
+                    MainUiEvent.AddTransaction(
+                        Transaction(
+                            amount = amount,
+                            type = uiState.type,
+                            description = description,
+                        ),
+                    ),
+                )
+            }
+        }
     }
 }
